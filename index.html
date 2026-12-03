@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>서울 나들이 준비</title>
+<meta name="description" content="날씨 확인, 길찾기, 경복궁 문화유산 탐방. 서울 나들이를 준비하는 앱 세 가지를 한 곳에서 엽니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 6v20' stroke='%2353656a' stroke-width='3'/%3E%3Ccircle cx='16' cy='6' r='5' fill='%232f6fed'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2315965e'/%3E%3Ccircle cx='16' cy='26' r='5' fill='%23a63a2f'/%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+
+<style>
+  /* ===== 색상 · 글꼴 · 간격 변수 ===== */
+  :root {
+    --bg: #e9eeec;
+    --surface: #f7f9f8;
+    --ink: #1c2a2d;
+    --muted: #53656a;
+    --rule: #c3cfcd;
+    --weather: #2f6fed;
+    --route: #15965e;
+    --palace: #a63a2f;
+
+    --serif: "Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+    --sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+    --gap: 18px;           /* 항목 사이 간격 */
+    --node: 19px;          /* 노선 정거장 원 지름 */
+    --node-top: 28px;      /* 정거장 원이 카드 위에서 떨어진 거리 */
+    --rail: 48px;          /* 노선 영역 너비 */
+
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121a1c;
+      --surface: #1a2427;
+      --ink: #e6eeed;
+      --muted: #9db0b0;
+      --rule: #34474b;
+      --weather: #6b9bff;
+      --route: #3fc58a;
+      --palace: #e8776b;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.6;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: clamp(40px, 9vw, 96px) 20px clamp(40px, 8vw, 80px);
+  }
+
+  /* ===== 머리말 ===== */
+  .intro { margin: 0 0 clamp(32px, 6vw, 52px); padding-left: var(--rail); }
+  .intro h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(2.1rem, 8vw, 3.2rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+  }
+  .intro p {
+    margin: 14px 0 0;
+    max-width: 30em;
+    color: var(--muted);
+    font-size: 1.02rem;
+    word-break: keep-all;
+  }
+
+  /* ===== 노선: 정거장(앱) 세 곳을 선으로 연결 ===== */
+  .route-list { list-style: none; margin: 0; padding: 0; }
+  .stop {
+    position: relative;
+    padding-left: var(--rail);
+  }
+  .stop + .stop { margin-top: var(--gap); }
+
+  .stop.weather { --accent: var(--weather); }
+  .stop.directions { --accent: var(--route); }
+  .stop.palace { --accent: var(--palace); }
+
+  /* 정거장 원 */
+  .stop::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: var(--node-top);
+    width: var(--node);
+    height: var(--node);
+    border: 4px solid var(--accent);
+    border-radius: 50%;
+    background: var(--bg);
+    z-index: 1;
+  }
+  /* 다음 정거장까지 이어지는 선 (페이지를 열 때 위에서 아래로 한 번 그려짐) */
+  .stop:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--node) / 2 - 1.5px);
+    top: calc(var(--node-top) + var(--node) / 2);
+    width: 3px;
+    height: calc(100% + var(--gap));
+    background: var(--rule);
+    transform-origin: top;
+    animation: draw-line 0.7s cubic-bezier(.4, 0, .2, 1) both;
+  }
+  .stop:nth-child(1)::after { animation-delay: 0.1s; }
+  .stop:nth-child(2)::after { animation-delay: 0.5s; }
+
+  @keyframes draw-line {
+    from { transform: scaleY(0); }
+    to   { transform: scaleY(1); }
+  }
+
+  /* ===== 링크 카드 ===== */
+  .app-link {
+    display: block;
+    padding: 20px 24px 22px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .app-link:hover {
+    border-color: var(--accent);
+    box-shadow: inset 5px 0 0 var(--accent);
+  }
+  .app-link:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .when {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  .app-link h2 {
+    margin: 2px 0 0;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.6rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .app-link p {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+    word-break: keep-all;
+  }
+  .open {
+    display: inline-block;
+    margin-top: 14px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent);
+    border-bottom: 2px solid transparent;
+  }
+  .app-link:hover .open,
+  .app-link:focus-visible .open { border-bottom-color: var(--accent); }
+
+  /* ===== 작은 화면 ===== */
+  @media (max-width: 480px) {
+    :root { --rail: 38px; }
+    .app-link { padding: 18px 18px 20px; }
+    .app-link h2 { font-size: 1.4rem; }
+  }
+
+  /* ===== 모션 줄이기 설정을 존중 ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .stop:not(:last-child)::after { animation: none; }
+    .app-link { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="page">
+    <header class="intro">
+      <h1>서울 나들이 준비</h1>
+      <p>날씨를 확인하고, 길을 찾고, 경복궁까지 둘러보는 앱 세 가지입니다. 열고 싶은 앱을 선택하세요.</p>
+    </header>
+
+    <nav aria-label="앱 목록">
+      <ol class="route-list">
+
+        <li class="stop weather">
+          <a class="app-link" href="weather_step06\weather-app-integrated.html">
+            <span class="when">출발 전</span>
+            <h2>지역별 날씨</h2>
+            <p>지역을 선택해 현재 기온과 날씨 상태, 체감온도, 습도, 풍속, 최고·최저 기온을 확인합니다.</p>
+            <span class="open">날씨 열기</span>
+          </a>
+        </li>
+
+        <li class="stop directions">
+          <a class="app-link" href="Seoul_GoogleMaps_GPS_Navigation.html\Seoul_GoogleMaps_GPS_Navigation.html">
+            <span class="when">가는 길</span>
+            <h2>서울 길찾기</h2>
+            <p>출발지와 도착지를 입력해 자동차, 대중교통, 도보, 자전거 경로를 찾고 현재 위치(GPS)를 사용합니다.</p>
+            <span class="open">길찾기 열기</span>
+          </a>
+        </li>
+
+        <li class="stop palace">
+          <a class="app-link" href="kyungbok\kyungbok.html">
+            <span class="when">도착한 뒤</span>
+            <h2>경복궁 문화유산 탐방</h2>
+            <p>경복궁의 역사와 건축물, 영상, 궁궐 테마 음악, 사진 갤러리를 모바일 화면으로 둘러봅니다.</p>
+            <span class="open">탐방 열기</span>
+          </a>
+        </li>
+
+      </ol>
+    </nav>
+  </main>
+</body>
+</html>
